@@ -1,0 +1,9 @@
+{
+  "name": "Ma PWA",
+  "short_name": "Ma PWA",
+  "description": "Un point de départ pour votre PWA.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#4f46e5"
+}
