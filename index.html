@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#4f46e5">
+    <meta name="description" content="Un point de départ pour votre PWA.">
+    <link rel="manifest" href="./manifest.json">
+    <title>Ma PWA</title>
+  </head>
+  <body>
+    <main>
+      <h1>Ma PWA</h1>
+      <p>Votre application est prête à être personnalisée.</p>
+    </main>
+    <script>
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("./sw.js").catch((error) => {
+            console.error("Échec de l’enregistrement du service worker :", error);
+          });
+        });
+      }
+    </script>
+  </body>
+</html>
