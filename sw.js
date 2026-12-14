@@ -1,5 +1,12 @@
-const CACHE_NAME = "ma-pwa-v1";
-const APP_FILES = ["./", "./index.html", "./manifest.json"];
+const CACHE_NAME = "la-grande-roue-v1";
+const APP_FILES = [
+  "./",
+  "./index.html",
+  "./styles.css",
+  "./config.js",
+  "./app.js",
+  "./manifest.json"
+];
 
 self.addEventListener("install", event => {
   event.waitUntil(

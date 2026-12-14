@@ -1,9 +1,9 @@
 {
-  "name": "Ma PWA",
-  "short_name": "Ma PWA",
+  "name": "La Grande Roue",
+  "short_name": "Grande Roue",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#ffffff"
+  "background_color": "#10172b",
+  "theme_color": "#10172b"
 }

@@ -3,32 +3,130 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#10172b">
+  <meta name="description" content="Un jeu de roue et de mots à jouer ensemble.">
   <link rel="manifest" href="./manifest.json">
-  <title>Ma PWA</title>
-  <style>
-    body {
-      max-width: 40rem;
-      margin: 3rem auto;
-      padding: 0 1rem;
-      color: #24292f;
-      font-family: system-ui, sans-serif;
-      line-height: 1.5;
-    }
-  </style>
+  <link rel="stylesheet" href="./styles.css">
+  <title>La Grande Roue</title>
 </head>
 <body>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="La Grande Roue, accueil">
+      <span class="brand-mark" aria-hidden="true">✦</span>
+      <span>LA GRANDE ROUE</span>
+    </a>
+    <span class="topbar-note">Un jeu de lettres à plusieurs</span>
+  </header>
+
   <main>
-    <h1>Ma PWA</h1>
-    <p>Ma première application web est prête.</p>
+    <section id="home" class="home">
+      <div class="intro">
+        <p class="eyebrow">LE SALON EST À VOUS</p>
+        <h1>La roue tourne.<br><span>À vous de jouer.</span></h1>
+        <p class="intro-copy">Affichez le plateau sur grand écran. Chaque joueur joue depuis son téléphone.</p>
+      </div>
+
+      <p id="notice" class="notice" role="status" aria-live="polite" hidden></p>
+
+      <div class="lobby-cards">
+        <form id="create-form" class="lobby-card">
+          <div class="card-icon" aria-hidden="true">◉</div>
+          <h2>Créer une partie</h2>
+          <p>Pour le grand écran qui affichera le plateau.</p>
+          <button class="button button-primary" type="submit">Créer une salle</button>
+        </form>
+
+        <form id="join-form" class="lobby-card">
+          <div class="card-icon" aria-hidden="true">↗</div>
+          <h2>Rejoindre une partie</h2>
+          <p>Entre le code affiché sur le grand écran.</p>
+          <label for="player-name">Ton prénom</label>
+          <input id="player-name" name="player-name" autocomplete="given-name" maxlength="20" placeholder="Ex. Camille" required>
+          <label for="room-code">Code de la salle</label>
+          <input id="room-code" name="room-code" autocomplete="off" autocapitalize="characters" maxlength="5" pattern="[A-HJ-NP-Z2-9]{5}" placeholder="ABCDE" required>
+          <button class="button button-secondary" type="submit">Rejoindre</button>
+        </form>
+      </div>
+      <p class="fine-print">Jeu original de roue et de mots, créé pour jouer ensemble.</p>
+    </section>
+
+    <section id="game" class="game" hidden>
+      <div class="game-heading">
+        <div>
+          <p class="eyebrow">SALLE DE JEU</p>
+          <h1 id="game-title">La Grande Roue</h1>
+        </div>
+        <button id="leave-button" class="button button-quiet" type="button">Quitter</button>
+      </div>
+
+      <div class="room-banner">
+        <div>
+          <span class="room-label">CODE À PARTAGER</span>
+          <strong id="display-room-code" class="room-code">-----</strong>
+        </div>
+        <p id="room-status" class="room-status">En attente des joueurs…</p>
+      </div>
+
+      <div class="game-layout">
+        <section class="board-panel" aria-label="Plateau de jeu">
+          <div class="board-topline">
+            <span id="category" class="category">CATÉGORIE</span>
+            <span id="round-status" class="round-status">Salle ouverte</span>
+          </div>
+          <div id="puzzle" class="puzzle" aria-label="Mot mystère"></div>
+          <div class="wheel-row">
+            <div class="wheel" aria-hidden="true"><span>TOURNE<br>LA ROUE</span></div>
+            <div class="turn-info">
+              <span class="room-label">C'EST AU TOUR DE</span>
+              <strong id="current-player">En attente…</strong>
+              <span id="last-result" class="last-result">Les joueurs apparaîtront ici.</span>
+            </div>
+          </div>
+          <p id="game-message" class="game-message" role="status" aria-live="polite"></p>
+          <div id="host-controls" class="host-controls" hidden>
+            <button id="start-button" class="button button-primary" type="button">Lancer la partie</button>
+            <button id="restart-button" class="button button-secondary" type="button" hidden>Rejouer</button>
+            <p id="host-hint" class="host-hint">Les joueurs rejoignent avec le code ci-dessus.</p>
+          </div>
+        </section>
+
+        <aside class="side-panel">
+          <section class="players-panel">
+            <div class="panel-heading">
+              <h2>Joueurs</h2>
+              <span id="player-count" class="player-count">0</span>
+            </div>
+            <ol id="players-list" class="players-list"></ol>
+          </section>
+
+          <section id="controller" class="controller" hidden>
+            <p id="controller-hint" class="controller-hint">En attente du début de la partie.</p>
+            <button id="spin-button" class="button button-primary spin-button" type="button">Faire tourner la roue</button>
+            <form id="letter-form" class="guess-form" hidden>
+              <label for="letter-input">Choisis une lettre</label>
+              <div class="input-row">
+                <input id="letter-input" type="text" inputmode="text" autocapitalize="characters" maxlength="1" autocomplete="off" placeholder="A" required>
+                <button class="button button-secondary" type="submit">Jouer</button>
+              </div>
+              <p class="form-hint">Les voyelles coûtent 250 points.</p>
+            </form>
+            <form id="solve-form" class="guess-form" hidden>
+              <label for="solve-input">Tu connais la réponse ?</label>
+              <input id="solve-input" type="text" maxlength="80" autocomplete="off" placeholder="Écris la phrase">
+              <button class="button button-secondary" type="submit">Proposer</button>
+            </form>
+          </section>
+        </aside>
+      </div>
+    </section>
   </main>
-  <script>
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js")
-          .catch(error => console.error("Échec du service worker :", error));
-      });
-    }
-  </script>
+
+  <footer>
+    <span>LA GRANDE ROUE</span>
+    <span>Un jeu fait pour votre salon.</span>
+  </footer>
+
+  <script src="./config.js"></script>
+  <script type="module" src="./app.js"></script>
 </body>
 </html>
