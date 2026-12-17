@@ -113,7 +113,7 @@ function subscribeToRoom(roomCode) {
 
     channel
       .on("broadcast", { event: "join" }, ({ payload }) => {
-        if (isHost) void handleJoin(payload).catch(showError);
+        if (isHost) void handleJoinedPlayer(payload).catch(showError);
       })
       .on("broadcast", { event: "action" }, ({ payload }) => {
         if (isHost) void handleAction(payload).catch(showError);
@@ -155,7 +155,7 @@ async function publishState() {
   renderGame();
 }
 
-async function handleJoin(payload) {
+async function handleJoinedPlayer(payload) {
   if (!payload || typeof payload.id !== "string" || typeof payload.name !== "string") return;
   const name = payload.name.trim().slice(0, 20);
   if (!name) return;
@@ -208,7 +208,7 @@ async function handleAction(payload) {
   }
 
   if (payload.type === "letter" && gameState.spinValue !== null) {
-    const letter = normalize(payload.letter);
+    const letter = normalize(typeof payload.letter === "string" ? payload.letter : "");
     if (!/^[A-Z]$/.test(letter)) return;
     if (gameState.revealed.includes(letter)) {
       gameState.message = `La lettre ${letter} a déjà été jouée.`;
@@ -239,19 +239,21 @@ async function handleAction(payload) {
       }
     } else {
       gameState.lastResult = `La lettre ${letter} n'y est pas.`;
-      nextTurn(`Au tour de ${activePlayer()?.name || "joueur suivant"}.`);
+      nextTurn("");
+      gameState.message = `Au tour de ${activePlayer()?.name || "joueur suivant"}.`;
     }
     await publishState();
     return;
   }
 
   if (payload.type === "solve") {
-    const guess = normalize(payload.guess);
+    const guess = normalize(typeof payload.guess === "string" ? payload.guess : "");
     if (guess && guess === normalize(gameState.phrase)) {
       finishRound(player, `${player.name} a trouvé la phrase !`);
     } else {
       gameState.lastResult = "Ce n'est pas la bonne réponse.";
-      nextTurn(`Au tour de ${activePlayer()?.name || "joueur suivant"}.`);
+      nextTurn("");
+      gameState.message = `Au tour de ${activePlayer()?.name || "joueur suivant"}.`;
     }
     await publishState();
   }
