@@ -75,7 +75,10 @@
           </div>
           <div id="puzzle" class="puzzle" aria-label="Mot mystère"></div>
           <div class="wheel-row">
-            <div class="wheel" aria-hidden="true"><span>TOURNE<br>LA ROUE</span></div>
+            <div class="wheel-wrap">
+              <div class="wheel-pointer" aria-hidden="true"></div>
+              <div id="wheel" class="wheel" role="img" aria-label="Roue du jeu"></div>
+            </div>
             <div class="turn-info">
               <span class="room-label">C'EST AU TOUR DE</span>
               <strong id="current-player">En attente…</strong>

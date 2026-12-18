@@ -379,38 +379,78 @@ button:focus-visible {
   margin: 0 auto 1rem;
 }
 
-.wheel {
-  display: grid;
-  width: clamp(6.5rem, 19vw, 9.5rem);
-  aspect-ratio: 1;
+.wheel-wrap {
+  position: relative;
   flex: 0 0 auto;
-  place-items: center;
-  border: 0.45rem solid #f7f5ee;
-  border-radius: 50%;
-  color: #111a30;
-  background: conic-gradient(
-    var(--lime) 0deg 45deg,
-    #ffbd66 45deg 90deg,
-    #ff7e9f 90deg 135deg,
-    #7c9cff 135deg 180deg,
-    var(--lime) 180deg 225deg,
-    #ffbd66 225deg 270deg,
-    #ff7e9f 270deg 315deg,
-    #7c9cff 315deg 360deg
-  );
-  box-shadow: 0 0 0 0.35rem rgba(215, 243, 106, 0.15);
-  text-align: center;
-  transform: rotate(-12deg);
+  padding-top: 0.9rem;
 }
 
-.wheel span {
-  padding: 0.5rem;
+.wheel-pointer {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 2;
+  width: 0;
+  height: 0;
+  border-right: 0.85rem solid transparent;
+  border-left: 0.85rem solid transparent;
+  border-top: 1.4rem solid var(--text);
+  filter: drop-shadow(0 0.2rem 0.25rem rgba(0, 0, 0, 0.45));
+  transform: translateX(-50%);
+}
+
+.wheel {
+  width: clamp(9rem, 26vw, 13rem);
+  aspect-ratio: 1;
+  border: 0.45rem solid #f7f5ee;
   border-radius: 50%;
-  background: var(--text);
-  font-size: 0.65rem;
-  font-weight: 950;
-  line-height: 1.2;
-  transform: rotate(12deg);
+  box-shadow:
+    0 0 0 0.35rem rgba(215, 243, 106, 0.15),
+    0 1rem 2.5rem rgba(0, 0, 0, 0.35);
+  transition: transform 4.2s cubic-bezier(0.12, 0.8, 0.08, 1);
+  will-change: transform;
+}
+
+.wheel svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+
+.wheel .wheel-segment {
+  stroke: rgba(16, 23, 43, 0.55);
+  stroke-width: 1.5;
+}
+
+.wheel .wheel-segment.is-winning {
+  filter: brightness(1.25) saturate(1.2);
+}
+
+.wheel text {
+  fill: #111a30;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-weight: 900;
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+
+.wheel .wheel-hub {
+  fill: var(--text);
+  stroke: rgba(16, 23, 43, 0.35);
+  stroke-width: 1.5;
+}
+
+.wheel .wheel-hub-text {
+  fill: #111a30;
+  font-size: 15px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wheel {
+    transition-duration: 0.01ms;
+  }
 }
 
 .turn-info {

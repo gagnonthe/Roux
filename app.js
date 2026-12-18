@@ -9,6 +9,9 @@ const PUZZLES = [
 ];
 
 const WHEEL = [100, 150, 200, 250, 300, 400, 500, "PASSER"];
+const WHEEL_COLORS = ["#d7f36a", "#ffbd66", "#ff7e9f", "#7c9cff", "#5eead4", "#c4b5fd", "#fde68a", "#f87171"];
+const SPIN_DURATION_MS = 4200;
+const SEGMENT_ANGLE = 360 / WHEEL.length;
 const VOWELS = new Set(["A", "E", "I", "O", "U", "Y"]);
 const ROOM_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const elements = {
@@ -25,6 +28,7 @@ const elements = {
   category: document.querySelector("#category"),
   roundStatus: document.querySelector("#round-status"),
   puzzle: document.querySelector("#puzzle"),
+  wheel: document.querySelector("#wheel"),
   currentPlayer: document.querySelector("#current-player"),
   lastResult: document.querySelector("#last-result"),
   gameMessage: document.querySelector("#game-message"),
@@ -49,6 +53,10 @@ let isHost = false;
 let localPlayerId;
 let gameState;
 let joinTimeout;
+let spinTimeout;
+let wheelRotation = 0;
+let lastAnimatedSpinId = null;
+let wheelSegments = [];
 
 function normalize(value) {
   return value
@@ -96,6 +104,87 @@ function makeRoomCode() {
 
 function makePlayerId() {
   return crypto.randomUUID();
+}
+
+function polarPoint(center, radius, angleDegrees) {
+  const angle = (angleDegrees - 90) * Math.PI / 180;
+  return [center + radius * Math.cos(angle), center + radius * Math.sin(angle)];
+}
+
+function buildWheel() {
+  const svgNamespace = "http://www.w3.org/2000/svg";
+  const size = 200;
+  const center = size / 2;
+  const radius = center - 2;
+  const svg = document.createElementNS(svgNamespace, "svg");
+  svg.setAttribute("viewBox", `0 0 ${size} ${size}`);
+  svg.setAttribute("aria-hidden", "true");
+  wheelSegments = [];
+
+  WHEEL.forEach((value, index) => {
+    const startAngle = index * SEGMENT_ANGLE;
+    const endAngle = startAngle + SEGMENT_ANGLE;
+    const [startX, startY] = polarPoint(center, radius, startAngle);
+    const [endX, endY] = polarPoint(center, radius, endAngle);
+    const segment = document.createElementNS(svgNamespace, "path");
+    segment.setAttribute("d", `M ${center} ${center} L ${startX} ${startY} A ${radius} ${radius} 0 0 1 ${endX} ${endY} Z`);
+    segment.setAttribute("fill", WHEEL_COLORS[index % WHEEL_COLORS.length]);
+    segment.classList.add("wheel-segment");
+    svg.append(segment);
+    wheelSegments.push(segment);
+
+    const labelAngle = startAngle + SEGMENT_ANGLE / 2;
+    const [labelX, labelY] = polarPoint(center, radius * 0.68, labelAngle);
+    const label = document.createElementNS(svgNamespace, "text");
+    label.setAttribute("x", labelX);
+    label.setAttribute("y", labelY);
+    label.setAttribute("font-size", value === "PASSER" ? "13" : "17");
+    label.setAttribute("transform", `rotate(${labelAngle - 90} ${labelX} ${labelY})`);
+    label.textContent = String(value);
+    svg.append(label);
+  });
+
+  const hub = document.createElementNS(svgNamespace, "circle");
+  hub.setAttribute("cx", center);
+  hub.setAttribute("cy", center);
+  hub.setAttribute("r", "24");
+  hub.classList.add("wheel-hub");
+  svg.append(hub);
+
+  const hubText = document.createElementNS(svgNamespace, "text");
+  hubText.setAttribute("x", center);
+  hubText.setAttribute("y", center);
+  hubText.classList.add("wheel-hub-text");
+  hubText.textContent = "✦";
+  svg.append(hubText);
+
+  elements.wheel.replaceChildren(svg);
+}
+
+function rotationForSegment(index) {
+  return (360 - (index * SEGMENT_ANGLE + SEGMENT_ANGLE / 2)) % 360;
+}
+
+function renderWheel() {
+  const spinning = gameState?.spinning;
+  if (spinning && spinning.id !== lastAnimatedSpinId) {
+    lastAnimatedSpinId = spinning.id;
+    const currentModulo = ((wheelRotation % 360) + 360) % 360;
+    const remaining = (rotationForSegment(spinning.index) - currentModulo + 360) % 360;
+    wheelRotation += 360 * 5 + remaining;
+    wheelSegments.forEach(segment => segment.classList.remove("is-winning"));
+    elements.wheel.style.transform = `rotate(${wheelRotation}deg)`;
+    elements.wheel.setAttribute("aria-label", "La roue tourne");
+    return;
+  }
+
+  if (!spinning && Number.isInteger(gameState?.wheelIndex)) {
+    wheelSegments.forEach((segment, index) => {
+      segment.classList.toggle("is-winning", index === gameState.wheelIndex);
+    });
+    const value = WHEEL[gameState.wheelIndex];
+    elements.wheel.setAttribute("aria-label", value === "PASSER" ? "La roue indique PASSER" : `La roue indique ${value} points`);
+  }
 }
 
 function subscribeToRoom(roomCode) {
@@ -188,22 +277,44 @@ function finishRound(player, message) {
   gameState.lastResult = message;
 }
 
+async function finalizeSpin(spinId) {
+  if (!isHost || !gameState?.spinning || gameState.spinning.id !== spinId) return;
+  const { index, value, playerId } = gameState.spinning;
+  const player = gameState.players.find(item => item.id === playerId);
+  gameState.spinning = null;
+  gameState.wheelIndex = index;
+  if (!player || gameState.status !== "playing") {
+    await publishState();
+    return;
+  }
+  gameState.lastResult = value === "PASSER" ? "La roue indique : PASSER" : `La roue indique ${value} points`;
+  if (value === "PASSER") {
+    nextTurn(`${player.name} passe son tour.`);
+  } else {
+    gameState.spinValue = value;
+    gameState.lastSpin = value;
+    gameState.message = `${player.name}, choisis une lettre ou propose la réponse.`;
+  }
+  await publishState();
+}
+
 async function handleAction(payload) {
-  if (!payload || payload.roomCode !== gameState.roomCode || gameState.status !== "playing") return;
+  if (!payload || payload.roomCode !== gameState.roomCode || gameState.status !== "playing" || gameState.spinning) return;
   const player = gameState.players.find(item => item.id === payload.playerId);
   if (!player || activePlayer()?.id !== player.id) return;
 
   if (payload.type === "spin" && gameState.spinValue === null) {
-    const result = WHEEL[Math.floor(Math.random() * WHEEL.length)];
-    gameState.lastResult = result === "PASSER" ? "La roue indique : PASSER" : `La roue indique ${result} points`;
-    if (result === "PASSER") {
-      nextTurn(`${player.name} passe son tour.`);
-    } else {
-      gameState.spinValue = result;
-      gameState.lastSpin = result;
-      gameState.message = `${player.name}, choisis une lettre ou propose la réponse.`;
-    }
+    const index = Math.floor(Math.random() * WHEEL.length);
+    const spinId = crypto.randomUUID();
+    gameState.spinning = { id: spinId, index, value: WHEEL[index], playerId: player.id };
+    gameState.wheelIndex = null;
+    gameState.lastResult = "La roue tourne…";
+    gameState.message = `${player.name} fait tourner la roue…`;
     await publishState();
+    window.clearTimeout(spinTimeout);
+    spinTimeout = window.setTimeout(() => {
+      void finalizeSpin(spinId).catch(showError);
+    }, SPIN_DURATION_MS);
     return;
   }
 
@@ -329,26 +440,29 @@ function renderGame() {
   if (!isHost) renderController();
   renderPuzzle();
   renderPlayers();
+  renderWheel();
 }
 
 function renderController() {
   const player = gameState.players.find(item => item.id === localPlayerId);
   const isCurrent = player && activePlayer()?.id === localPlayerId;
   const playing = gameState.status === "playing";
-  const canSpin = playing && isCurrent && gameState.spinValue === null;
-  const canGuess = playing && isCurrent && gameState.spinValue !== null;
+  const spinning = Boolean(gameState.spinning);
+  const canSpin = playing && isCurrent && gameState.spinValue === null && !spinning;
+  const canGuess = playing && isCurrent && gameState.spinValue !== null && !spinning;
 
   elements.controllerHint.textContent = !player
     ? "Tu as rejoint cette salle."
     : !playing ? gameState.status === "finished" ? "La manche est terminée." : "En attente du début de la partie."
-      : isCurrent ? gameState.spinValue === null
-        ? `C'est ton tour${player.score ? ` — ${player.score} points` : ""} !`
-        : `${gameState.lastSpin} points par consonne trouvée.`
-        : `Au tour de ${activePlayer()?.name || "un autre joueur"}.`;
+      : spinning ? "La roue tourne…"
+        : isCurrent ? gameState.spinValue === null
+          ? `C'est ton tour${player.score ? ` — ${player.score} points` : ""} !`
+          : `${gameState.lastSpin} points par consonne trouvée.`
+          : `Au tour de ${activePlayer()?.name || "un autre joueur"}.`;
   elements.spinButton.hidden = !canSpin;
   elements.spinButton.disabled = !canSpin;
   elements.letterForm.hidden = !canGuess;
-  elements.solveForm.hidden = !playing || !isCurrent;
+  elements.solveForm.hidden = !playing || !isCurrent || spinning;
 }
 
 async function handleCreate(event) {
@@ -368,6 +482,8 @@ async function handleCreate(event) {
       category: "",
       revealed: [],
       spinValue: null,
+      spinning: null,
+      wheelIndex: null,
       lastSpin: 0,
       lastResult: "",
       message: "Partage le code avec les joueurs."
@@ -404,6 +520,8 @@ async function handleJoin(event) {
       category: "",
       revealed: [],
       spinValue: null,
+      spinning: null,
+      wheelIndex: null,
       lastSpin: 0,
       lastResult: "",
       message: "Connexion à la salle…"
@@ -434,6 +552,8 @@ async function startGame() {
   gameState.category = puzzle.category;
   gameState.revealed = [];
   gameState.spinValue = null;
+  gameState.spinning = null;
+  gameState.wheelIndex = null;
   gameState.lastSpin = 0;
   gameState.currentPlayerIndex = 0;
   gameState.lastResult = "";
@@ -443,6 +563,9 @@ async function startGame() {
 
 async function restartGame() {
   if (!isHost || gameState.status !== "finished") return;
+  window.clearTimeout(spinTimeout);
+  gameState.spinning = null;
+  gameState.wheelIndex = null;
   gameState.players = gameState.players.map(player => ({ ...player, score: 0 }));
   gameState.status = "lobby";
   gameState.phrase = "";
@@ -456,6 +579,8 @@ async function restartGame() {
 
 async function leaveRoom() {
   window.clearTimeout(joinTimeout);
+  window.clearTimeout(spinTimeout);
+  lastAnimatedSpinId = null;
   joinTimeout = undefined;
   if (channel && supabaseClient) {
     await supabaseClient.removeChannel(channel);
@@ -468,6 +593,8 @@ async function leaveRoom() {
   elements.home.hidden = false;
   showNotice("");
 }
+
+buildWheel();
 
 elements.createForm.addEventListener("submit", event => {
   void handleCreate(event);

@@ -1,4 +1,4 @@
-const CACHE_NAME = "la-grande-roue-v3";
+const CACHE_NAME = "la-grande-roue-v4";
 const APP_FILES = [
   "./",
   "./index.html",
